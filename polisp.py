@@ -26,6 +26,7 @@
 使い方:
     python3 polisp.py                           対話モード
     python3 polisp.py examples/polisp/hajimari.lisp
+    python3 polisp.py -e examples/polisp/hassei.lisp   読み合わせ（原文も見せる）
 """
 
 import sys
@@ -125,7 +126,7 @@ class Env:
 DELIMS = "()" + OPS + ";"
 
 
-def tokenize(src):
+def tokenize(src, spans=None):
     tokens, i, n = [], 0, len(src)
     while i < n:
         c = src[i]
@@ -136,12 +137,16 @@ def tokenize(src):
             i += 1
         elif c in "()" or c in OPS:   # 記号と括弧は1文字で1トークン
             tokens.append(c)
+            if spans is not None:
+                spans.append((i, i + 1))
             i += 1
         else:
             j = i
             while j < n and not src[j].isspace() and src[j] not in DELIMS:
                 j += 1
             tokens.append(src[i:j])
+            if spans is not None:
+                spans.append((i, j))
             i = j
     return tokens
 
@@ -206,6 +211,38 @@ def read_all(src):
         item, pos = parse_top(tokens, pos)
         items.append(item)
     return items
+def read_all_spans(src):
+    """読み合わせ用に、項目とその原文の範囲をいっしょに返す。"""
+    spans = []
+    tokens = tokenize(src, spans)
+    pos, items = 0, []
+    while pos < len(tokens):
+        start = pos
+        item, pos = parse_top(tokens, pos)
+        items.append((item, spans[start][0], spans[pos - 1][1]))
+    return items
+
+
+def echo_lead(text):
+    """式と式のあいだ（コメントと空行）を、書かれたまま見せる。"""
+    lead = text.strip("\n")
+    if not lead.strip():
+        return
+    if text[:len(text) - len(text.lstrip("\n"))].count("\n") > 1:
+        print()                       # 段と段のあいだの空行は、一行だけ残す
+    print(lead)
+
+
+def echo_form(text):
+    """式は、対話モードと同じ形で見せる。"""
+    for n, line in enumerate(text.strip().split("\n")):
+        print(("> " if n == 0 else ".. ") + line)
+def echo_end(src, end):
+    """式のうしろに、その行のコメントだけが残るなら、そこまでを式の見せ方に含める。"""
+    nl = src.find("\n", end)
+    nl = len(src) if nl < 0 else nl
+    rest = src[end:nl]
+    return nl if rest.strip() == "" or rest.lstrip().startswith(";") else end
 
 
 # -------------------------------------------------------------------- 書き出し
@@ -462,8 +499,14 @@ def run_item(item, env):
     return seval(item, env)
 
 
-def run_source(src, env, show=False):
-    for item in read_all(src):
+def run_source(src, env, show=False, echo=False):
+    prev = 0
+    for item, start, end in read_all_spans(src):
+        if echo:
+            echo_lead(src[prev:start])
+            end = echo_end(src, end)
+            echo_form(src[start:end])
+            prev = end
         try:
             val = run_item(item, env)
         except LispError as e:
@@ -474,6 +517,8 @@ def run_source(src, env, show=False):
             continue
         if show:
             print(val if isinstance(item, Def) else write(val))
+    if echo:
+        echo_lead(src[prev:])
 
 
 def repl():
@@ -563,13 +608,17 @@ def _save_history(readline, histfile):
 
 
 def main(argv):
-    if len(argv) > 1:
-        with open(argv[1], encoding="utf-8") as f:
-            run_source(f.read(), global_env(), show=True)
+    args = argv[1:]
+    echo = bool(args) and args[0] in ("-e", "--echo")
+    if echo:
+        args = args[1:]
+    if args:
+        with open(args[0], encoding="utf-8") as f:
+            run_source(f.read(), global_env(), show=True, echo=echo)
     elif sys.stdin.isatty():
         repl()
     else:
-        run_source(sys.stdin.read(), global_env(), show=True)
+        run_source(sys.stdin.read(), global_env(), show=True, echo=echo)
 
 
 if __name__ == "__main__":

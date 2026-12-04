@@ -15,6 +15,7 @@ Po-Lisp 語の版の段階的な実装の第一段。記号で書く Po-Lisp の
     python3 polisp_word.py            対話モード
     python3 polisp_word.py poem.lisp  ファイルを読んで評価
     echo "(car '(雪 が 降る))" | python3 polisp_word.py
+    python3 polisp_word.py -e poem.lisp  読み合わせ（原文も見せる）
 """
 
 import sys
@@ -51,7 +52,7 @@ class Incomplete(LispError):
 DELIMS = "()';"
 
 
-def tokenize(src):
+def tokenize(src, spans=None):
     tokens, i, n = [], 0, len(src)
     while i < n:
         c = src[i]
@@ -62,12 +63,16 @@ def tokenize(src):
             i += 1
         elif c in "()'":
             tokens.append(c)
+            if spans is not None:
+                spans.append((i, i + 1))
             i += 1
         else:
             j = i
             while j < n and not src[j].isspace() and src[j] not in DELIMS:
                 j += 1
             tokens.append(src[i:j])
+            if spans is not None:
+                spans.append((i, j))
             i = j
     return tokens
 
@@ -110,6 +115,38 @@ def read_all(src):
         expr, pos = parse(tokens, pos)
         forms.append(expr)
     return forms
+def read_all_spans(src):
+    """読み合わせ用に、式とその原文の範囲をいっしょに返す。"""
+    spans = []
+    tokens = tokenize(src, spans)
+    pos, forms = 0, []
+    while pos < len(tokens):
+        start = pos
+        expr, pos = parse(tokens, pos)
+        forms.append((expr, spans[start][0], spans[pos - 1][1]))
+    return forms
+
+
+def echo_lead(text):
+    """式と式のあいだ（コメントと空行）を、書かれたまま見せる。"""
+    lead = text.strip("\n")
+    if not lead.strip():
+        return
+    if text[:len(text) - len(text.lstrip("\n"))].count("\n") > 1:
+        print()                       # 段と段のあいだの空行は、一行だけ残す
+    print(lead)
+
+
+def echo_form(text):
+    """式は、対話モードと同じ形で見せる。"""
+    for n, line in enumerate(text.strip().split("\n")):
+        print(("> " if n == 0 else ".. ") + line)
+def echo_end(src, end):
+    """式のうしろに、その行のコメントだけが残るなら、そこまでを式の見せ方に含める。"""
+    nl = src.find("\n", end)
+    nl = len(src) if nl < 0 else nl
+    rest = src[end:nl]
+    return nl if rest.strip() == "" or rest.lstrip().startswith(";") else end
 
 
 # -------------------------------------------------------------------- 書き出し
@@ -248,8 +285,14 @@ HELP = """\
 """
 
 
-def run_source(src, show=False):
-    for form in read_all(src):
+def run_source(src, show=False, echo=False):
+    prev = 0
+    for form, start, end in read_all_spans(src):
+        if echo:
+            echo_lead(src[prev:start])
+            end = echo_end(src, end)
+            echo_form(src[start:end])
+            prev = end
         try:
             val = seval(form)
         except LispError as e:
@@ -257,6 +300,8 @@ def run_source(src, show=False):
             continue
         if show:
             print(write(val))
+    if echo:
+        echo_lead(src[prev:])
 
 
 def repl():
@@ -337,13 +382,17 @@ def _save_history(readline, histfile):
 
 
 def main(argv):
-    if len(argv) > 1:
-        with open(argv[1], encoding="utf-8") as f:
-            run_source(f.read(), show=True)
+    args = argv[1:]
+    echo = bool(args) and args[0] in ("-e", "--echo")
+    if echo:
+        args = args[1:]
+    if args:
+        with open(args[0], encoding="utf-8") as f:
+            run_source(f.read(), show=True, echo=echo)
     elif sys.stdin.isatty():
         repl()
     else:
-        run_source(sys.stdin.read(), show=True)
+        run_source(sys.stdin.read(), show=True, echo=echo)
 
 
 if __name__ == "__main__":
