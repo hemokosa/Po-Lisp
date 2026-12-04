@@ -9,6 +9,7 @@ McCarthy の Pure Lisp を、ひとつの機能に1文字の記号で書きま�
 ```bash
 python3 polisp.py
 python3 polisp.py examples/polisp/hajimari.lisp
+python3 polisp.py -e examples/polisp/hassei.lisp
 ```
 
 ```lisp
@@ -97,6 +98,16 @@ python3 polisp.py examples/polisp/hajimari.lisp
   走った結果から次の関係が出て、関係が自分を書き換えていく。四世代で、残るのは一語
 - [`examples/polisp/kyougou.lisp`](examples/polisp/kyougou.lisp) ── **競合**。「自律」の続篇。
   関係がふたつに割れ、同じ語がちがう次を持つ。重ねても交互に読んでも、割れ目は消えない
+- [`examples/polisp/kakko.lisp`](examples/polisp/kakko.lisp) ── **括弧**。ルーセル『新アフリカの印象』の
+  四つの歌から括弧の構造だけを取り出し、句と注だけで読む。深さ、底、開と閉、層ごとの厚み。
+  カッコ列だけを書き出したものが [`examples/polisp/kakko.txt`](examples/polisp/kakko.txt)。
+  どちらも [`tools/kakko.py`](tools/kakko.py) で原典（Princeton 版 EPUB）から取り出せる
+- [`examples/polisp/waku.lisp`](examples/polisp/waku.lisp) ── **枠**。「括弧」の続篇。Houppermans と
+  Kieweit de Jonge の論考（1984）にならい、括弧を辞書から生やし、枠に入れて走らせる。説明の連なりは
+  出発点に戻り、道を覚えなければ閉じない
+- [`examples/polisp/tamashii.lisp`](examples/polisp/tamashii.lisp) ── **魂**。「枠」の続篇。四つの歌の
+  あとに置かれた詩「ヴィクトル・ユゴーの魂」を、詩のあとに置かれた機械として書く。機械は括弧の数を
+  読まず、通しても詩は一字も変わらない。井戸を下りるほど、上がってくる語は薄くなる
 - [`examples/polisp/quine.lisp`](examples/polisp/quine.lisp) ── **クワイン**。自分を書き出す式と、
   `(雪 が 降る)` を抱えたまま自分を書き出す式
 - [`examples/polisp/eval.lisp`](examples/polisp/eval.lisp) ── eval を Po-Lisp で書く。
@@ -105,8 +116,30 @@ python3 polisp.py examples/polisp/hajimari.lisp
   はたらきに渡すものとして。`🌸🍃` が切れないことや、`❄️` と `❄` が別の名前になることも確かめる
 - [`examples/polisp/kotoba.lisp`](examples/polisp/kotoba.lisp) ── 7文字だけの小片（`polisp_min.py` でも動く）
 
-はじめの七つは `polisp.py` で走らせる。`\ * ! $` と `:def` を使うので、7文字の核
+はじめの十は `polisp.py` で走らせる。`\ * ! $` と `:def` を使うので、7文字の核
 （`polisp_min.py`）では動かない。核で動くのは `kotoba.lisp` だけ。
+
+## 読み合わせ
+
+`-e`（`--echo`）を付けてファイルを走らせると、原文と結果が交互に出る。コメントと空行は
+書かれたまま、式は対話モードと同じ `> ` の形で、そのうしろに返った値が並ぶ。
+詩とその走りを、一続きの記録として読むためのモード。
+
+```bash
+python3 polisp.py -e examples/polisp/hassei.lisp
+```
+
+```
+; 一 ── 場
+;   問い　はじめに、何がある。
+> :def 場 '(記号 名 式 評価 値 詩)
+場
+> 場
+(記号 名 式 評価 値 詩)
+;   応え　言葉が並んでいるだけ。まだ、どれも詩ではない。
+```
+
+五つの実装すべてにある。パイプで渡すときも使える。
 
 ## 対話モード
 
@@ -115,6 +148,24 @@ python3 polisp.py examples/polisp/hajimari.lisp
 - 行編集と履歴が使える（履歴は `~/.polisp_history`）。
 - シェルからパイプで渡すときは、`\` と `!` がシェルに解釈されないよう、
   シングルクォートかヒアドキュメント（`<<'EOF'`）を使う。
+
+## Google Colab
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hemokosa/Po-Lisp/blob/main/Po-Lisp.ipynb)
+
+[`Po-Lisp.ipynb`](Po-Lisp.ipynb) を Colab で開き、最初のセルを走らせる。リポジトリを取ってきて、
+セルの魔法を読み込む（[`polisp_colab.py`](polisp_colab.py)）。そのあとは、セルの頭に `%%polisp` と
+書けば、そのセルが Po-Lisp になる。
+
+```
+%%polisp
+(+'雪'(が 降る))
+```
+
+- `:def` で覚えたものは、セルをまたいで残る。`%%polisp --reset` で忘れる。
+- `%%polisp -e` で読み合わせ。`%polisp -e examples/polisp/hassei.lisp` のように `%` ひとつでファイルを走らせる。
+- ほかの四つも `%%polisp_min` `%%polisp_word` `%%polisp_word_lambda` `%%polisp_word_eval` で書ける。
+- 手元の Jupyter でも、リポジトリの中で `%load_ext polisp_colab` とすれば同じように使える。
 
 ---
 
